@@ -1,0 +1,60 @@
+﻿<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>On graille ? · Le tirage des snacks lyonnais</title>
+<meta name="description" content="Tire un snack au hasard à Lyon et dans sa métropole, et garde tes bonnes adresses dans ton carnet.">
+<meta name="theme-color" content="#fffaf4">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Outfit:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="leaflet.css">
+<link rel="stylesheet" href="style.css">
+<script defer src="leaflet.js"></script>
+<script defer src="snacks.js"></script><script defer src="app.js"></script>
+</head>
+<body>
+<header class="top"><div class="shell top-inner">
+<a href="#tirage" class="brand"><span class="logo">⚄</span>On graille<span class="accent">?</span></a>
+<nav aria-label="Navigation principale"><a href="#tirage" aria-current="page">Tirage</a><a href="#annuaire">Annuaire</a><a href="#avis">Mes avis</a></nav>
+<span class="city"><span></span>Métropole de Lyon</span>
+</div></header>
+<main class="shell">
+<section id="tirage" class="view">
+  <div class="hero">
+    <div class="hero-copy"><span class="eyebrow"><span></span> LYON ET SA MÉTROPOLE</span>
+    <h1>On mange<br>où <em>ce soir ?</em></h1>
+    <p>Choisis ton point de départ et ton rayon. Le hasard s’occupe de trouver le prochain snack à tester avec tes potes.</p></div>
+    <div class="hero-photo" role="img" aria-label="Deux burgers à partager"><div class="stamp" aria-hidden="true"><span>★</span><strong>À TABLE<br>LES POTES</strong><span>★</span></div></div>
+  </div>
+  <div class="workbench">
+    <form class="panel controls" id="draw-form">
+      <div class="section-icon" aria-hidden="true">⌖</div><h2>Définis ta zone</h2>
+      <label for="starting-point">Point de départ</label>
+      <div class="position"><div class="location"><input id="starting-point" autocomplete="off" placeholder="Une adresse, un quartier…" value="Place Bellecour, Lyon" aria-describedby="draw-status"><div id="address-options" class="suggestions" hidden></div></div><button id="gps" type="button" class="gps" title="Utiliser ma position" aria-label="Utiliser ma position">⌖</button></div>
+      <div class="range-head"><label for="radius">Rayon de recherche</label><output id="radius-value" for="radius">1,5 km</output></div>
+      <input id="radius" type="range" min="0.5" max="8" value="1.5" step="0.5"><div class="range-limits"><span>500 m</span><span>8 km</span></div>
+      <button class="primary draw" type="submit"><span aria-hidden="true">⚄</span> Tirer un snack</button>
+      <p class="status" id="draw-status" role="status"></p>
+    </form>
+    <section class="panel map-panel" aria-label="Carte de la zone">
+      <div class="map-head"><div><h2>Ta zone de tirage</h2><p>Les snacks dans ton rayon, à vol d’oiseau.</p></div><span class="count-pill" id="near-count">…</span></div>
+      <div id="map" aria-label="Carte de Lyon et rayon de tirage"><span class="map-fallback">La carte s’affiche avec une connexion Internet.</span></div>
+    </section>
+  </div>
+  <div id="result" hidden></div>
+</section>
+<section id="annuaire" class="view directory" hidden>
+  <div class="page-heading"><span class="eyebrow"><span></span> LYON ET SA MÉTROPOLE</span><h1>L’annuaire <em>des snacks.</em></h1><p>Trouve une adresse, laisse ta note et garde ton avis pour la prochaine sortie.</p></div>
+  <div class="panel toolbar"><div><label for="search">Rechercher un snack</label><input id="search" type="search" placeholder="Nom, cuisine, adresse…"></div><div><label for="town">Commune</label><select id="town"><option value="">Toutes les communes</option></select></div><div><label for="type">Cuisine</label><select id="type"><option value="">Toutes les cuisines</option></select></div></div>
+  <p id="directory-count" class="list-count" role="status"></p><div id="directory-items" class="cards"></div><button class="secondary more" id="more" type="button" hidden>Voir plus de snacks</button>
+</section>
+<section id="avis" class="view directory" hidden>
+  <div class="page-heading"><span class="eyebrow"><span></span> TON CARNET</span><h1>Mes <em>avis.</em></h1><p>Tes notes et avis sont enregistrés dans ce navigateur.</p></div>
+  <div id="review-items" class="cards"></div>
+</section>
+</main>
+<footer class="shell footer"><span>On graille ? · Lyon</span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© Les contributeurs OpenStreetMap</a></footer>
+<dialog id="review"><form id="review-form"><div class="dialog-top"><h2 id="review-title"></h2><button class="close" id="close-review" type="button" aria-label="Fermer">×</button></div><label>Ta note</label><div class="stars" id="stars" role="group" aria-label="Note sur cinq"></div><label for="note-text">Ton avis</label><textarea id="note-text" rows="4" maxlength="1500" placeholder="Ce que tu as pris, ce que tu as aimé…"></textarea><p class="status" id="review-status" role="status"></p><div class="dialog-actions"><button class="secondary" type="button" id="delete-review" hidden>Supprimer l’avis</button><button type="submit" class="primary">Enregistrer</button></div></form></dialog>
+</body></html>
+
+
