@@ -5,7 +5,7 @@ const escapeHTML = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => 
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
 })[char]);
 const normalize = (value) => String(value).normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().trim();
-const format = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
+const format = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 });
 const distanceLabel = (km) => km < 1 ? format.format(Math.round(km * 1000 / 10) * 10) + " m" : format.format(km) + " km";
 const decodeStorage = (key, fallback) => {
   try { return JSON.parse(localStorage.getItem(key)) || fallback; }
@@ -81,7 +81,7 @@ function makeSnack(element) {
 
 async function loadSnacks() {
   if (snacks.length) return;
-  const query = '[out:json][timeout:25];rel(4850450);map_to_area->.metro;nwr["amenity"="fast_food"](area.metro);out center;';
+  const query = '[out:json][timeout:25];rel(4850450);map_to_area->.metro;(nwr["amenity"="fast_food"](area.metro);nwr["amenity"="fast_food"](around:20000,45.75782,4.83202););out center;';
   const endpoints = [
     "https://overpass-api.de/api/interpreter",
     "https://overpass.openstreetmap.fr/api/interpreter",
@@ -162,29 +162,46 @@ function setCenter(place) {
   updateMap();
 }
 
-function findLandmark(value) {
-  const query = normalize(value).replace(/,\s*lyon$/, "");
-  return landmarks.find((place) => place.names.includes(query) || normalize(place.label) === query) ||
-    municipalities.find((place) => normalize(place.label).replaceAll("-", " ") === query.replaceAll("-", " "));
+const placeKey = (value) => normalize(value).replace(/[^a-z0-9]+/g, " ").trim();
+
+function localPlaces(value) {
+  const query = placeKey(value).replace(/(?<=.) lyon$/, "");
+  const known = landmarks.find(({ label, names }) => placeKey(label) === query || names.some((name) => placeKey(name) === query));
+  if (known) return [known];
+  const exact = municipalities.filter(({ label, postcodes }) => {
+    const name = placeKey(label);
+    return query === name || postcodes?.some((code) => query === code || query === name + " " + code || query === code + " " + name);
+  });
+  if (exact.length || query.length < 3 || /\d/.test(query)) return exact;
+  return municipalities.filter(({ label }) => placeKey(label).startsWith(query)).slice(0, 5);
 }
 
 async function searchAddresses(value) {
-  const local = findLandmark(value);
-  if (local) return [local];
+  const local = localPlaces(value);
+  if (local.length) return local;
   const coordinate = value.trim().match(/^(-?\d{1,2}(?:\.\d+)?)\s*[,; ]\s*(-?\d{1,3}(?:\.\d+)?)$/);
   if (coordinate && Math.abs(+coordinate[1]) <= 90 && Math.abs(+coordinate[2]) <= 180) {
     return [{ label: value, lat: +coordinate[1], lon: +coordinate[2] }];
   }
   const url = new URL("https://data.geopf.fr/geocodage/search");
-  const query = normalize(value).replaceAll("-", " ");
-  const town = municipalities.find(({ label }) => query.includes(normalize(label).replaceAll("-", " ")));
-  url.search = new URLSearchParams({ q: town || query.includes("lyon") ? value : value + " Lyon", limit: "5", lat: "45.76", lon: "4.84" });
+  url.search = new URLSearchParams({ q: value, limit: "7", lat: "45.76", lon: "4.84" });
   const reply = await fetch(url, { signal: AbortSignal.timeout(7500) });
   if (!reply.ok) throw new Error("Recherche indisponible");
   const data = await reply.json();
   return data.features.filter((feature) => feature.geometry?.type === "Point").map((feature) => ({
     label: feature.properties.label, lat: feature.geometry.coordinates[1], lon: feature.geometry.coordinates[0]
-  })).filter((place) => distance(landmarks[0], place) <= 30);
+  })).filter((place) => distance(landmarks[0], place) <= 30).slice(0, 5);
+}
+
+function showAddressOptions(results) {
+  options.replaceChildren(...results.map((place) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = place.label;
+    button.addEventListener("click", () => setCenter(place));
+    return button;
+  }));
+  options.hidden = !results.length;
 }
 
 locationInput.addEventListener("input", () => {
@@ -192,20 +209,22 @@ locationInput.addEventListener("input", () => {
   const version = ++geocodeVersion;
   clearTimeout(suggestionTimer);
   options.hidden = true;
+  drawStatus.textContent = "";
+  $("result").hidden = true;
   if (value.length < 3) return;
+  const local = localPlaces(value);
+  if (local.length) {
+    showAddressOptions(local);
+    return;
+  }
   suggestionTimer = setTimeout(async () => {
     try {
       const results = await searchAddresses(value);
       if (version !== geocodeVersion || document.activeElement !== locationInput) return;
-      options.replaceChildren(...results.map((place) => {
-        const button = document.createElement("button");
-        button.type = "button";
-        button.textContent = place.label;
-        button.addEventListener("click", () => setCenter(place));
-        return button;
-      }));
-      options.hidden = !results.length;
-    } catch { options.hidden = true; }
+      showAddressOptions(results);
+    } catch {
+      if (version === geocodeVersion) options.hidden = true;
+    }
   }, 300);
 });
 
@@ -239,7 +258,9 @@ $("gps").addEventListener("click", () => {
 
 $("radius").addEventListener("input", (event) => {
   radius = Number(event.target.value);
-  $("radius-value").textContent = distanceLabel(radius);
+  const label = distanceLabel(radius);
+  $("radius-value").textContent = label;
+  event.target.setAttribute("aria-valuetext", label);
   drawStatus.textContent = "";
   $("result").hidden = true;
   updateMap();
@@ -283,6 +304,11 @@ $("draw-form").addEventListener("submit", async (event) => {
         drawStatus.textContent = "Adresse introuvable. Essaie un autre quartier ou une adresse complète.";
         return;
       }
+      if (localPlaces(input).length > 1) {
+        drawStatus.textContent = "Choisis une commune dans les suggestions.";
+        showAddressOptions(places);
+        return;
+      }
       setCenter(places[0]);
     } catch {
       drawStatus.textContent = "La recherche d’adresse est indisponible. Essaie un quartier comme Bellecour ou Part-Dieu.";
@@ -295,7 +321,10 @@ $("draw-form").addEventListener("submit", async (event) => {
   }
   const nearby = inZone();
   if (!nearby.length) {
-    drawStatus.textContent = "Aucun snack recensé dans ce rayon. Agrandis-le ou change de point de départ.";
+    const nearest = Math.min(...snacks.map((snack) => distance(center, snack)));
+    drawStatus.textContent = nearest <= Number($("radius").max)
+      ? "Aucun snack dans ce rayon. Le plus proche est à " + distanceLabel(nearest) + "."
+      : "Aucun snack recensé dans ce rayon. Agrandis-le ou change de point de départ.";
     $("result").hidden = true;
     return;
   }
